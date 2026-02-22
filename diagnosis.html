@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>診断中 - 性癖マッチング診断</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background-color: #f9fafb;
+            color: #111827;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        
+        .progress-container {
+            margin-bottom: 2rem;
+        }
+        
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background-color: #1e3a8a;
+            transition: width 0.3s;
+        }
+        
+        .question-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .question-text {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 2rem;
+        }
+        
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        
+        .option-button {
+            padding: 1rem;
+            border: 2px solid #e5e7eb;
+            background: white;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            text-align: left;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+        
+        .option-button:hover {
+            border-color: #9ca3af;
+        }
+        
+        .option-button.selected {
+            border-color: #1e3a8a;
+            background-color: #eff6ff;
+        }
+        
+        .navigation {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+        
+        .btn-secondary {
+            background: white;
+            border: 1px solid #d1d5db;
+            color: #374151;
+        }
+        
+        .btn-secondary:hover {
+            background: #f9fafb;
+        }
+        
+        .btn-secondary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="progress-container">
+            <div class="progress-info">
+                <span>質問 <span id="currentNum">1</span> / 25</span>
+                <span id="progressPercent">4%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 4%"></div>
+            </div>
+        </div>
+        
+        <div class="question-card">
+            <h2 class="question-text" id="questionText"></h2>
+            
+            <div class="options" id="optionsContainer"></div>
+        </div>
+        
+        <div class="navigation">
+            <button class="btn btn-secondary" id="prevButton" onclick="previousQuestion()" disabled>
+                前の質問
+            </button>
+            <button class="btn btn-secondary" onclick="saveAndExit()">
+                中断して保存
+            </button>
+        </div>
+    </div>
+    
+    <script src="data.js"></script>
+    <script>
+        let currentIndex = 0;
+        let answers = [];
+        
+        // localStorage から前回の回答を読み込み
+        const savedAnswers = localStorage.getItem('answers');
+        if (savedAnswers) {
+            answers = JSON.parse(savedAnswers);
+        }
+        
+        const options = [
+            { label: '強くそう思う', value: 100 },
+            { label: 'そう思う', value: 75 },
+            { label: 'どちらでもない', value: 50 },
+            { label: 'そう思わない', value: 25 },
+            { label: '全くそう思わない', value: 0 },
+        ];
+        
+        function renderQuestion() {
+            const question = questions[currentIndex];
+            document.getElementById('questionText').textContent = question.text;
+            document.getElementById('currentNum').textContent = currentIndex + 1;
+            
+            const progress = ((currentIndex + 1) / questions.length) * 100;
+            document.getElementById('progressPercent').textContent = Math.round(progress) + '%';
+            document.getElementById('progressFill').style.width = progress + '%';
+            
+            const container = document.getElementById('optionsContainer');
+            container.innerHTML = '';
+            
+            options.forEach(option => {
+                const button = document.createElement('button');
+                button.className = 'option-button';
+                if (answers[currentIndex] === option.value) {
+                    button.classList.add('selected');
+                }
+                button.textContent = option.label;
+                button.onclick = () => handleAnswer(option.value);
+                container.appendChild(button);
+            });
+            
+            document.getElementById('prevButton').disabled = currentIndex === 0;
+        }
+        
+        function handleAnswer(value) {
+            answers[currentIndex] = value;
+            localStorage.setItem('answers', JSON.stringify(answers));
+            
+            if (currentIndex === questions.length - 1) {
+                calculateAndSaveResults();
+                window.location.href = 'result.html';
+            } else {
+                currentIndex++;
+                renderQuestion();
+            }
+        }
+        
+        function previousQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                renderQuestion();
+            }
+        }
+        
+        function saveAndExit() {
+            localStorage.setItem('answers', JSON.stringify(answers));
+            alert('回答を保存しました');
+            window.location.href = 'index.html';
+        }
+        
+        function calculateAndSaveResults() {
+            const axisScores = {
+                dominance: [],
+                relationship: [],
+                fantasy: [],
+                communication: [],
+                control: [],
+            };
+            
+            answers.forEach((answer, index) => {
+                const question = questions[index];
+                if (question.neutral) {
+                    axisScores[question.axis].push(50);
+                } else {
+                    const score = question.reverse ? 100 - answer : answer;
+                    axisScores[question.axis].push(score);
+                }
+            });
+            
+            const scores = {
+                dominance: Math.round(axisScores.dominance.reduce((a, b) => a + b, 0) / axisScores.dominance.length),
+                relationship: Math.round(axisScores.relationship.reduce((a, b) => a + b, 0) / axisScores.relationship.length),
+                fantasy: Math.round(axisScores.fantasy.reduce((a, b) => a + b, 0) / axisScores.fantasy.length),
+                communication: Math.round(axisScores.communication.reduce((a, b) => a + b, 0) / axisScores.communication.length),
+                control: Math.round(axisScores.control.reduce((a, b) => a + b, 0) / axisScores.control.length),
+            };
+            
+            const result = {
+                scores: scores,
+                completedAt: new Date().toISOString()
+            };
+            
+            localStorage.setItem('diagnosis', JSON.stringify(result));
+        }
+        
+        // 初期表示
+        renderQuestion();
+    </script>
+</body>
+</html>
